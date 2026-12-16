@@ -57,8 +57,7 @@ try {
     assert.ok(await field.evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight));
     assert.ok(await confirm.evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight));
     await field.fill("prt");
-    await field.press("Home");
-    await field.press("ArrowRight");
+    await field.evaluate((e) => e.setSelectionRange(1, 1));
     await page.keyboard.insertText("o");
     assert.equal(await field.inputValue(), "port");
     assert.deepEqual(await field.evaluate((e) => [e.selectionStart, e.selectionEnd]), [2, 2]);
@@ -67,7 +66,7 @@ try {
     await page.keyboard.insertText("x");
     assert.equal(await field.inputValue(), "poxt");
     assert.deepEqual(await field.evaluate((e) => [e.selectionStart, e.selectionEnd]), [3, 3]);
-    await field.press("Home");
+    await field.evaluate((e) => e.setSelectionRange(0, 0));
     await field.press("Delete");
     assert.equal(await field.inputValue(), "oxt");
     await page.getByRole("button", { name: "提示字母" }).tap();
@@ -88,6 +87,7 @@ try {
     await next.waitFor();
     assert.equal(await next.inputValue(), "");
     assert.equal(await next.evaluate((e) => e === document.activeElement), false);
+    await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key))?.session?.index === 1, progressKey);
     const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), progressKey);
     assert.equal(saved.bookmarks[0], "ability");
     assert.equal(Object.keys(saved.session.graded).length, 1);

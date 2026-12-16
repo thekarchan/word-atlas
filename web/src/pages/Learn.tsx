@@ -62,7 +62,7 @@ function Runner({ session }: { session: ActiveSession }) {
     go({ page: "today" });
   };
   return (
-    <div className="learn">
+    <div className={`learn${step.kind === "spell" ? " learn-spelling" : ""}`}>
       <header className="learn-top">
         <button className="icon-btn" onClick={exit} aria-label="暂停并返回">
           <X size={22} />
@@ -282,7 +282,7 @@ function SpellInput({ entry, pending, hints, onHint, onSubmit }: { entry: Entry;
 
   useEffect(() => {
     // Touch devices let the learner choose when to bring up the keyboard.
-    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    if (navigator.maxTouchPoints === 0 && window.matchMedia("(min-width: 821px) and (hover: hover) and (pointer: fine)").matches) {
       input.current?.focus({ preventScroll: true });
     }
   }, []);
