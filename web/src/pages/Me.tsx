@@ -4,6 +4,9 @@ import { useAtlas } from "../atlas/context";
 import { isMastered } from "../store/srs";
 import { dayKey, exportBackup, importBackup, resetProgress, store, useStore, type Settings } from "../store/store";
 import { toast } from "../ui/Toast";
+import { ProgressSync } from "../ui/ProgressSync";
+import { forgetLocalSyncHistory, useSyncStatus } from "../store/syncClient";
+import { OPEN_DATASET } from "../store/syncWire";
 import { streakOf } from "./Today";
 
 export function Me({ privateAvailable }: { privateAvailable: boolean }) {
@@ -11,6 +14,8 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
   const progress = useStore((s) => s.progress);
   const settings = useStore((s) => s.settings);
   const saveError = useStore((s) => s.saveError);
+  const syncStatus = useSyncStatus();
+  const linked = syncStatus.connected && progress.datasetId === OPEN_DATASET;
   const file = useRef<HTMLInputElement>(null);
 
   const stats = useMemo(() => {
@@ -44,6 +49,7 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
   const restore = async (f: File) => {
     if (f.size > 30 * 1024 * 1024) return toast("文件太大，不像是学习备份。", "warn");
     const r = importBackup(await f.text());
+    if(r.ok && progress.datasetId === OPEN_DATASET) forgetLocalSyncHistory();
     toast(r.ok ? `已恢复 ${r.cards} 个词的记忆` : r.error, r.ok ? "ok" : "warn");
   };
   const maxF = Math.max(1, ...stats.forecast);
@@ -181,28 +187,32 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
 
         <section className="panel">
           <h3 className="eyebrow">数据</h3>
-          <p className="muted">进度只存在这台设备的浏览器里：没有账号，没有服务器。换设备时，导出备份再导入即可。</p>
+          <p className="muted">默认仅保存在这台设备。开启同步后，可免注册连接自己的其他设备；备份文件仍可手动导出。</p>
           {saveError && <p className="warn-text">浏览器拒绝保存（可能是隐私模式或空间已满）。请尽快导出备份。</p>}
           <div className="data-actions">
             <button className="btn btn-ghost" onClick={download}>
               <Download size={18} /> 导出备份
             </button>
-            <button className="btn btn-ghost" onClick={() => file.current?.click()}>
+            <button className="btn btn-ghost" disabled={linked} onClick={() => file.current?.click()}>
               <Upload size={18} /> 导入备份
             </button>
             <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && restore(e.target.files[0]).finally(() => (e.target.value = ""))} />
             <button
               className="btn btn-ghost btn-danger"
+              disabled={linked}
               onClick={() => {
                 if (confirm("确定清空这个词库的全部学习记录？此操作无法撤销，建议先导出备份。")) {
+                  if (progress.datasetId === OPEN_DATASET) forgetLocalSyncHistory();
                   resetProgress();
                   toast("学习记录已清空");
                 }
               }}
             >
-              <RotateCcw size={18} /> 清空记录
+              <RotateCcw size={18} /> 清空本机记录
             </button>
           </div>
+          {linked && <p className="muted">要导入备份或清空本机，请先解除本机配对。</p>}
+          {progress.datasetId === OPEN_DATASET && <ProgressSync />}
         </section>
       </div>
     </div>

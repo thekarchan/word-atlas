@@ -1,3 +1,5 @@
+import { noteReview } from "./syncClient";
+import type { ReviewEvent } from "./syncWire";
 import type { Atlas, WordRef } from "../atlas/types";
 import { MEDIA } from "../atlas/types";
 import { hashSeed, normalize, shuffle } from "../lib/text";
@@ -117,6 +119,7 @@ export function gradeFor(kind: QuizKind, correct: boolean, ms: number, hinted: b
 
 /** Apply an answer. Only the first attempt for a word in a session updates memory and stats. */
 export function answer(atlas: Atlas, step: Step & { kind: QuizKind }, correct: boolean, grade: Grade, value: string) {
+  let event: ReviewEvent | undefined;
   const { settings } = store.get();
   store.progress((p) => {
     const sess = p.session;
@@ -124,9 +127,15 @@ export function answer(atlas: Atlas, step: Step & { kind: QuizKind }, correct: b
     let next: Progress = { ...p, session: { ...sess, pending: { correct, value } } };
     const first = !(step.id in sess.graded) && !step.retry;
     if (first) {
+      const at = Date.now();
+      if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        const day = new Date(at);
+        const key = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,"0")}-${String(day.getDate()).padStart(2,"0")}`;
+        event = { id:crypto.randomUUID(), word:step.id, at, day:key, grade, retention:settings.retention, correct, newWord:sess.newIds.includes(step.id) };
+      }
       next = {
         ...next,
-        cards: { ...next.cards, [step.id]: review(p.cards[step.id], grade, Date.now(), settings.retention) },
+        cards: { ...next.cards, [step.id]: review(p.cards[step.id], grade, at, settings.retention) },
         session: { ...next.session!, graded: { ...sess.graded, [step.id]: grade } },
         mistakes: correct ? next.mistakes : [step.id, ...next.mistakes.filter((x) => x !== step.id)].slice(0, 300),
       };
@@ -146,6 +155,7 @@ export function answer(atlas: Atlas, step: Step & { kind: QuizKind }, correct: b
     }
     return next;
   });
+  if (event) noteReview(event);
 }
 
 /** Move to the next step; `seconds` is time spent on this step, capped so idle tabs don't inflate stats. */

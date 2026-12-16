@@ -19,11 +19,14 @@
     "worker:dev": "wrangler dev --config worker/wrangler.jsonc",
     "worker:deploy": "wrangler deploy --config worker/wrangler.jsonc",
     "worker:typecheck": "tsc -p worker/tsconfig.json",
+    "sync:typecheck": "tsc -p tsconfig.sync.json",
+    "test:sync-preview": "node scripts/test-sync-preview.mjs",
     "test:worker": "node --import tsx --test \"worker/src/**/*.test.ts\""
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.0",
     "lucide-react": "^0.468.0",
+    "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "ts-fsrs": "^5.4.2"
@@ -32,6 +35,7 @@
     "@aws-sdk/client-s3": "^3.1156.0",
     "@cloudflare/workers-types": "^5.20261026.1",
     "@types/node": "^22.0.0",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^4.7.0",

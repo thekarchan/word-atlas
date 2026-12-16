@@ -1,0 +1,60 @@
+.progress-sync {
+  margin-block-start: 1.15rem;
+  padding-block-start: 1rem;
+  border-top: 1px solid currentColor;
+}
+.progress-sync h4 {
+  margin: 0 0 0.4rem;
+}
+.progress-sync .sync-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.75rem 0;
+}
+.progress-sync input {
+  min-width: 0;
+  width: min(100%, 21rem);
+  padding: 0.55rem 0.7rem;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0.45rem;
+}
+.progress-sync .data-actions {
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-block: 0.6rem;
+}
+.progress-sync .sync-secret {
+  margin: 0.8rem 0;
+  padding: 0.65rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+}
+.progress-sync .sync-secret img {
+  display: block;
+  max-width: 100%;
+  width: 12rem;
+  height: auto;
+}
+.progress-sync .sync-secret code {
+  display: block;
+  user-select: all;
+  overflow-wrap: anywhere;
+  margin: 0.4rem 0;
+  letter-spacing: 0.04em;
+}
+.progress-sync .sync-manage ul {
+  list-style: none;
+  padding: 0;
+}
+.progress-sync .sync-manage li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0.3rem 0;
+}

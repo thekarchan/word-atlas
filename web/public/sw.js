@@ -39,6 +39,7 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET" || req.headers.has("range")) return;
   const url = new URL(req.url);
   const sameOrigin = url.origin === location.origin;
+  if (sameOrigin && url.pathname.startsWith("/api/sync/")) return;
   const isMedia = MEDIA_PATH.test(url.pathname);
   // Cross-origin traffic is only ours when it looks like the media bucket.
   if (!sameOrigin && !isMedia) return;
