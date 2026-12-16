@@ -1,29 +1,28 @@
-import { BookOpen, ChevronLeft, ChevronRight, Compass, Github, Keyboard, Moon, Search, Sun, User } from "lucide-react";
-import { Component, lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
-import { AtlasContext, useAtlas, useEntry } from "./atlas/context";
+import { BookOpen, Compass, Github, Keyboard, Moon, Search, Sun, User } from "lucide-react";
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { AtlasContext } from "./atlas/context";
 import { loadOpenAtlas, loadPrivateAtlas } from "./atlas/data";
 import type { Atlas } from "./atlas/types";
 import { REPO_URL } from "./config";
-import { closeWord, currentLocation, go, openWord, useLocation, type Route } from "./lib/router";
+import { openWord, useLocation, type Route } from "./lib/router";
 import { Onboarding } from "./pages/Onboarding";
-import { Today } from "./pages/Today";
-import { cue } from "./lib/sound";
-import { watchSync } from "./store/syncClient";
+import { EarlyToday } from "./pages/EarlyToday";
 import { store, useStore } from "./store/store";
-import { EntryView } from "./ui/EntryView";
 import { AmbienceController, AmbiencePicker } from "./ui/Ambience";
 import { Logo } from "./ui/Logo";
-import { Sheet } from "./ui/Sheet";
 import { shouldShowSplash } from "./lib/splash";
 import { Toasts } from "./ui/Toast";
 
 const routeLoaders = {
+  today: () => import("./pages/Today").then((m) => ({ default: m.Today })),
   atlas: () => import("./pages/Atlas").then((m) => ({ default: m.AtlasPage })),
   about: () => import("./pages/About").then((m) => ({ default: m.About })),
   learn: () => import("./pages/Learn").then((m) => ({ default: m.Learn })),
   me: () => import("./pages/Me").then((m) => ({ default: m.Me })),
   practice: () => import("./pages/Practice").then((m) => ({ default: m.Practice })),
 };
+const Today = lazy(routeLoaders.today);
+const WordSheet = lazy(() => import("./ui/WordSheet").then((m) => ({ default: m.WordSheet })));
 const AtlasPage = lazy(routeLoaders.atlas);
 const About = lazy(routeLoaders.about);
 const Learn = lazy(routeLoaders.learn);
@@ -82,23 +81,38 @@ export default function App() {
   const [priv, setPriv] = useState<Atlas | null>(null);
   const [error, setError] = useState<string | null>(null);
   const dataset = useStore((s) => s.settings.dataset);
+  const onboarded = useStore((s) => s.settings.onboarded);
+  const { route, word } = useLocation();
+  const [palette, setPalette] = useState(false);
+  const wantsIndex = import.meta.env.DEV || !!word || palette ||
+    (route.page === "today" ? onboarded : route.page !== "me" && route.page !== "about");
   useTheme();
-  useEffect(() => watchSync(), []);
   useEffect(() => {
-    // Start a directly linked tab in parallel with the necessary index download.
-    const { page } = currentLocation().route;
-    if (page !== "today") void routeLoaders[page]().catch(() => null);
+    let cleanup: (() => void) | undefined;
+    let cancelled = false;
+    void import("./store/syncClient").then((m) => {
+      if (!cancelled) cleanup = m.watchSync();
+    }).catch(() => null);
+    return () => { cancelled = true; cleanup?.(); };
   }, []);
+  useEffect(() => {
+    if (route.page !== "today" || onboarded || word) void routeLoaders[route.page]().catch(() => null);
+  }, [route.page, onboarded, word]);
 
   useEffect(() => {
+    if (!wantsIndex || open) return;
+    let cancelled = false;
+    setError(null);
     loadOpenAtlas().then(
       (a) => {
+        if (cancelled) return;
         setOpen(a);
         if (import.meta.env.DEV) loadPrivateAtlas(a).then(setPriv, () => null);
       },
-      (e: Error) => setError(e.message),
+      (e: Error) => { if (!cancelled) setError(e.message); },
     );
-  }, []);
+    return () => { cancelled = true; };
+  }, [wantsIndex, open]);
 
   useEffect(() => {
     const next = dataset === "private" && priv ? priv : open;
@@ -110,19 +124,53 @@ export default function App() {
 
   return (
     <AtlasContext.Provider value={atlas}>
-      <Shell ready={!!atlas} error={error} privateAvailable={!!priv} />
+      <Shell atlas={atlas} error={error} privateAvailable={!!priv} palette={palette} setPalette={setPalette} />
     </AtlasContext.Provider>
   );
 }
 
-function Shell({ ready, error, privateAvailable }: { ready: boolean; error: string | null; privateAvailable: boolean }) {
+function Shell({ atlas, error, privateAvailable, palette, setPalette }: {
+  atlas: Atlas | null;
+  error: string | null;
+  privateAvailable: boolean;
+  palette: boolean;
+  setPalette: React.Dispatch<React.SetStateAction<boolean>>;
+}) {
+  const ready = !!atlas;
   const { route, word } = useLocation();
   const onboarded = useStore((s) => s.settings.onboarded);
   const theme = useStore((s) => s.settings.theme);
-  const [palette, setPalette] = useState(false);
+  const [launch, setLaunch] = useState(false);
+  const [launchError, setLaunchError] = useState<string | null>(null);
   const [splash, setSplash] = useState(shouldShowSplash);
   const focus = ready && route.page === "learn";
-  const showOnboarding = ready && !onboarded && route.page === "today" && !word;
+  const showOnboarding = !onboarded && route.page === "today" && !word;
+  const earlyError = error || launchError;
+  const earlyToday = <EarlyToday pending={launch} error={earlyError} start={() => {
+    if (earlyError) { location.reload(); return; }
+    setLaunch(true);
+    void routeLoaders.learn().catch(() => null);
+  }} />;
+
+  useEffect(() => {
+    if (route.page !== "today") {
+      setLaunch(false);
+      setLaunchError(null);
+      return;
+    }
+    if (!launch || !atlas) return;
+    let cancelled = false;
+    void import("./store/startJourney").then(({ startJourney }) => {
+      if (cancelled) return;
+      startJourney(atlas);
+      setLaunch(false);
+    }).catch(() => {
+      if (cancelled) return;
+      setLaunchError("暂时无法开始，请重新加载后再试。");
+      setLaunch(false);
+    });
+    return () => { cancelled = true; };
+  }, [launch, atlas, route.page]);
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -138,7 +186,7 @@ function Shell({ ready, error, privateAvailable }: { ready: boolean; error: stri
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
-  }, [focus]);
+  }, [focus, setPalette]);
 
   useEffect(() => {
     if (!word) window.scrollTo({ top: 0 });
@@ -178,18 +226,17 @@ function Shell({ ready, error, privateAvailable }: { ready: boolean; error: stri
       )}
 
       <main className="main" id="main">
-        {ready ? (
-          <LoadBoundary key={route.page}>
-            <Suspense fallback={<PageLoading />}>
-              {route.page === "today" && !showOnboarding && <Today />}
-              {route.page === "atlas" && <AtlasPage route={route} />}
-              {route.page === "learn" && <Learn />}
-              {route.page === "practice" && <Practice />}
-              {route.page === "me" && <Me privateAvailable={privateAvailable} />}
-              {route.page === "about" && <About />}
-            </Suspense>
-          </LoadBoundary>
-        ) : <PageLoading error={error} />}
+        <LoadBoundary key={route.page}>
+          <Suspense fallback={route.page === "today" ? earlyToday : <PageLoading />}>
+            {route.page === "today" && !showOnboarding &&
+              (ready && !launch ? <Today /> : earlyToday)}
+            {route.page === "me" && <Me privateAvailable={privateAvailable} />}
+            {route.page === "about" && <About />}
+            {route.page === "atlas" && (ready ? <AtlasPage route={route} /> : <PageLoading error={error} />)}
+            {route.page === "learn" && (ready ? <Learn /> : <PageLoading error={error} />)}
+            {route.page === "practice" && (ready ? <Practice /> : <PageLoading error={error} />)}
+          </Suspense>
+        </LoadBoundary>
       </main>
 
       {!focus && (
@@ -218,7 +265,11 @@ function Shell({ ready, error, privateAvailable }: { ready: boolean; error: stri
         </nav>
       )}
 
-      {ready && word && <WordSheet id={word} />}
+      {ready && word && (
+        <LoadBoundary>
+          <Suspense fallback={null}><WordSheet id={word} /></Suspense>
+        </LoadBoundary>
+      )}
       {ready && palette && (
         <LoadBoundary>
           <Suspense fallback={null}>
@@ -235,58 +286,6 @@ function Shell({ ready, error, privateAvailable }: { ready: boolean; error: stri
       <Toasts />
       <AmbienceController />
     </div>
-  );
-}
-
-function WordSheet({ id }: { id: string | null }) {
-  const atlas = useAtlas();
-  const opened = id !== null;
-  useEffect(() => {
-    if (opened && store.get().settings.sfx) void cue("page");
-  }, [opened]);
-  const { entry, error } = useEntry(id);
-  const ref = id ? atlas.byId.get(id) : undefined;
-  const neighbor = useCallback(
-    (d: number) => {
-      if (!ref) return;
-      const n = atlas.words[ref.order + d];
-      if (n) go(currentLocation().route, n.id, true);
-    },
-    [atlas, ref],
-  );
-  useEffect(() => {
-    if (!id) return;
-    const on = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).tagName === "INPUT") return;
-      if (e.key === "ArrowLeft") neighbor(-1);
-      if (e.key === "ArrowRight") neighbor(1);
-    };
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, [id, neighbor]);
-  return (
-    <Sheet open={!!id} onClose={closeWord} label={ref ? `${ref.word} 词条` : "词条"} wide>
-      {entry ? (
-        <EntryView key={entry.id} entry={entry} />
-      ) : error ? (
-        <p className="sheet-error">{error}</p>
-      ) : (
-        <span className="spinner" />
-      )}
-      {ref && (
-        <nav className="sheet-nav" aria-label="切换词条">
-          <button className="icon-btn" onClick={() => neighbor(-1)} disabled={ref.order === 0} aria-label="上一个">
-            <ChevronLeft size={20} />
-          </button>
-          <span>
-            {(ref.order + 1).toLocaleString()} / {atlas.count.toLocaleString()}
-          </span>
-          <button className="icon-btn" onClick={() => neighbor(1)} disabled={ref.order >= atlas.count - 1} aria-label="下一个">
-            <ChevronRight size={20} />
-          </button>
-        </nav>
-      )}
-    </Sheet>
   );
 }
 

@@ -3,11 +3,13 @@ import { lazy, Suspense, useMemo } from "react";
 import { useAtlas, useEntry } from "../atlas/context";
 import { asset } from "../lib/assets";
 import { go, openWord } from "../lib/router";
-import { cue } from "../lib/sound";
+import { greeting } from "../lib/greeting";
+import { streakOf } from "../store/streak";
 import { hashSeed } from "../lib/text";
-import { buildSession, masteredCount, todayPlan } from "../store/session";
+import { masteredCount, todayPlan } from "../store/session";
+import { startJourney } from "../store/startJourney";
 import { isMastered } from "../store/srs";
-import { dayKey, store, useStore } from "../store/store";
+import { dayKey, useStore } from "../store/store";
 import { useNearViewport } from "../lib/useNearViewport";
 import { JourneyArt } from "../ui/JourneyArt";
 import { Highlight, Pronounce } from "../ui/EntryView";
@@ -19,25 +21,6 @@ const Galaxy = lazy(() => import("../galaxy/Galaxy")
   .then((m) => ({ default: m.Galaxy }))
   .catch(() => ({ default: () => <></> })));
 const BRAND = asset("brand");
-
-function greeting(h: number) {
-  if (h < 5) return "夜深了";
-  if (h < 11) return "早上好";
-  if (h < 14) return "中午好";
-  if (h < 18) return "下午好";
-  return "晚上好";
-}
-
-export function streakOf(days: Record<string, { r: number }>) {
-  let n = 0;
-  const d = new Date();
-  if (!(days[dayKey(d)]?.r > 0)) d.setDate(d.getDate() - 1);
-  while (days[dayKey(d)]?.r > 0) {
-    n++;
-    d.setDate(d.getDate() - 1);
-  }
-  return n;
-}
 
 export function Today() {
   const atlas = useAtlas();
@@ -51,16 +34,6 @@ export function Today() {
   const total = plan.due.length + plan.fresh.length;
   const goal = settings.dailyNew + Math.min(plan.due.length, 60);
   const doneToday = today?.r ?? 0;
-
-  const start = (opts?: { reviewOnly?: boolean; extra?: number }) => {
-    if (!active) {
-      const s = buildSession(atlas, progress, opts?.extra ? { ...settings, dailyNew: (today?.n ?? 0) + opts.extra } : settings, { reviewOnly: opts?.reviewOnly });
-      if (!s.steps.length) return;
-      store.progress((p) => ({ ...p, session: s }));
-    }
-    if (settings.sfx) void cue("start");
-    go({ page: "learn" });
-  };
 
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
@@ -128,16 +101,16 @@ export function Today() {
           )}
           <div className="journey-actions">
             {active || total > 0 ? (
-              <button className="btn btn-primary btn-xl" onClick={() => start()}>
+              <button className="btn btn-primary btn-xl" onClick={() => startJourney(atlas)}>
                 {active ? "继续旅程" : "开始今天的旅程"} <ArrowRight size={20} />
               </button>
             ) : (
-              <button className="btn btn-primary btn-xl" onClick={() => start({ extra: 5 })}>
+              <button className="btn btn-primary btn-xl" onClick={() => startJourney(atlas, { extra: 5 })}>
                 再认识 5 个新词 <Sparkles size={18} />
               </button>
             )}
             {!active && plan.due.length > 0 && plan.fresh.length > 0 && (
-              <button className="btn btn-glass" onClick={() => start({ reviewOnly: true })}>
+              <button className="btn btn-glass" onClick={() => startJourney(atlas, { reviewOnly: true })}>
                 只复习
               </button>
             )}

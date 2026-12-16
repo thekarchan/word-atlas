@@ -1,16 +1,17 @@
 import { Download, RotateCcw, Upload } from "lucide-react";
-import { useMemo, useRef } from "react";
-import { useAtlas } from "../atlas/context";
+import { useContext, useMemo, useRef } from "react";
+import { atlasMeta } from "virtual:atlas-startup";
+import { AtlasContext } from "../atlas/context";
 import { isMastered } from "../store/srs";
 import { dayKey, exportBackup, importBackup, resetProgress, store, useStore, type Settings } from "../store/store";
 import { toast } from "../ui/Toast";
 import { ProgressSync } from "../ui/ProgressSync";
 import { forgetLocalSyncHistory, useSyncStatus } from "../store/syncClient";
 import { OPEN_DATASET } from "../store/syncWire";
-import { streakOf } from "./Today";
+import { streakOf } from "../store/streak";
 
 export function Me({ privateAvailable }: { privateAvailable: boolean }) {
-  const atlas = useAtlas();
+  const atlas = useContext(AtlasContext) ?? atlasMeta;
   const progress = useStore((s) => s.progress);
   const settings = useStore((s) => s.settings);
   const saveError = useStore((s) => s.saveError);

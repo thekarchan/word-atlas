@@ -21,7 +21,8 @@
     "worker:typecheck": "tsc -p worker/tsconfig.json",
     "sync:typecheck": "tsc -p tsconfig.sync.json",
     "test:sync-preview": "node scripts/test-sync-preview.mjs",
-    "test:worker": "node --import tsx --test \"worker/src/**/*.test.ts\""
+    "test:worker": "node --import tsx --test \"worker/src/**/*.test.ts\"",
+    "test:startup-preview": "node scripts/test-startup-preview.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.0",

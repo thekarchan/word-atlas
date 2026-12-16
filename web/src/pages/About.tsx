@@ -1,10 +1,12 @@
 import { ArrowUpRight, Database, Github, Heart } from "lucide-react";
-import { useAtlas } from "../atlas/context";
+import { useContext } from "react";
+import { atlasMeta } from "virtual:atlas-startup";
+import { AtlasContext } from "../atlas/context";
 import { REPO_URL } from "../config";
 import { asset } from "../lib/assets";
 
 export function About() {
-  const atlas = useAtlas();
+  const atlas = useContext(AtlasContext) ?? atlasMeta;
   return (
     <div className="page about">
       <header className="about-hero">

@@ -1,3 +1,4 @@
+import { atlasIndexPath, atlasIpaPath } from "virtual:atlas-startup";
 import type { Atlas, Entry, IndexRow, WordRef } from "./types";
 import { MEDIA } from "./types";
 import { asset, dataUrl } from "../lib/assets";
@@ -23,7 +24,7 @@ export function loadOpenAtlas(): Promise<Atlas> {
 }
 
 async function fetchOpenAtlas(): Promise<Atlas> {
-  const res = await fetch(dataUrl("index.json"));
+  const res = await fetch(import.meta.env.BASE_URL + atlasIndexPath, { priority: "low" });
   if (!res.ok) throw new Error(`词库索引加载失败（${res.status}）`);
   const idx = (await res.json()) as IndexFile;
   const words: WordRef[] = idx.words.map((r, order) => ({
@@ -90,6 +91,19 @@ async function fetchOpenAtlas(): Promise<Atlas> {
       return m & bit ? asset(`audio/${kind}/${ref.id}.mp3`) : null;
     },
   };
+}
+
+let ipaPromise: Promise<string[]> | undefined;
+export function loadOpenIpa(): Promise<string[]> {
+  if (!atlasIpaPath) return Promise.resolve([]);
+  return (ipaPromise ??= fetch(import.meta.env.BASE_URL + atlasIpaPath)
+    .then((response) => {
+      if (!response.ok) throw new Error("词库音标加载失败");
+      return response.json() as Promise<string[]>;
+    }).catch((error) => {
+      ipaPromise = undefined;
+      throw error;
+    }));
 }
 
 /** Rows from the legacy private catalog served only by the local dev server. */

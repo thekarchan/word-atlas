@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
-import { useState } from "react";
-import { useAtlas } from "../atlas/context";
+import { useContext, useState } from "react";
+import { atlasMeta } from "virtual:atlas-startup";
+import { AtlasContext } from "../atlas/context";
 import { JourneyArt } from "../ui/JourneyArt";
 import { store } from "../store/store";
 
@@ -12,7 +13,7 @@ const LEVELS = [
 ];
 
 export function Onboarding() {
-  const atlas = useAtlas();
+  const atlas = useContext(AtlasContext) ?? atlasMeta;
   const [level, setLevel] = useState(1);
   const [goal, setGoal] = useState(10);
   const finish = () => store.settings({ onboarded: true, startLevel: atlas.cefr.indexOf(LEVELS[level][0]), dailyNew: goal });

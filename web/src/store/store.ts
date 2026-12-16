@@ -186,33 +186,41 @@ interface State {
 }
 
 let state: State = {
-  progress: emptyProgress("word-atlas-open"),
+  // Local progress is independent of the public word index. Read it before first paint.
+  progress: sanitizeProgress(read(progressKey("word-atlas-open")), "word-atlas-open"),
   settings: sanitizeSettings(read(SETTINGS_KEY)),
   saveError: false,
 };
 const listeners = new Set<() => void>();
 let saveTimer: number | undefined;
 /** Only write when this tab changed something, so idle tabs never clobber newer data. */
-let dirty = false;
+let dirtyProgress = false;
+let dirtySettings = false;
+let progressSaveFailed = false;
+let settingsSaveFailed = false;
 /** Progress is written only after it has been read from storage for this dataset. */
-let loadedId: string | null = null;
+let loadedId = "word-atlas-open";
 
 function emit() {
   listeners.forEach((l) => l());
 }
 
-function scheduleSave() {
-  dirty = true;
+function scheduleSave(kind: "progress" | "settings") {
+  if (kind === "progress") dirtyProgress = true;
+  else dirtySettings = true;
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(flush, 250);
 }
 
 export function flush() {
   window.clearTimeout(saveTimer);
-  if (!dirty) return;
-  dirty = false;
-  const progressOk = loadedId !== state.progress.datasetId || write(progressKey(state.progress.datasetId), state.progress);
-  const ok = progressOk && write(SETTINGS_KEY, state.settings);
+  if (!dirtyProgress && !dirtySettings) return;
+  if (dirtyProgress && loadedId === state.progress.datasetId) {
+    progressSaveFailed = !write(progressKey(state.progress.datasetId), state.progress);
+  }
+  if (dirtySettings) settingsSaveFailed = !write(SETTINGS_KEY, state.settings);
+  dirtyProgress = dirtySettings = false;
+  const ok = !progressSaveFailed && !settingsSaveFailed;
   if (ok === state.saveError) {
     state = { ...state, saveError: !ok };
     emit();
@@ -244,6 +252,7 @@ export const store = {
     return () => listeners.delete(l);
   },
   useDataset(datasetId: string) {
+    if (loadedId === datasetId) return;
     flush();
     state = { ...state, progress: sanitizeProgress(read(progressKey(datasetId)), datasetId) };
     loadedId = datasetId;
@@ -252,12 +261,12 @@ export const store = {
   progress(fn: (p: Progress) => Progress) {
     state = { ...state, progress: fn(state.progress) };
     emit();
-    scheduleSave();
+    scheduleSave("progress");
   },
   settings(patch: Partial<Settings>) {
     state = { ...state, settings: { ...state.settings, ...patch } };
     emit();
-    scheduleSave();
+    scheduleSave("settings");
   },
 };
 
@@ -292,10 +301,6 @@ export function exportBackup() {
   return JSON.stringify({ app: "word-atlas", version: 2, exported: new Date().toISOString(), progress: { ...progress, session: null }, settings }, null, 1);
 }
 
-function markDirty() {
-  dirty = true;
-}
-
 export function importBackup(text: string): { ok: true; cards: number } | { ok: false; error: string } {
   let data: unknown;
   try {
@@ -310,7 +315,7 @@ export function importBackup(text: string): { ok: true; cards: number } | { ok: 
   const progress = sanitizeProgress({ ...data.progress, session: null }, id);
   state = { ...state, progress, settings: { ...sanitizeSettings(data.settings), onboarded: true } };
   emit();
-  markDirty();
+  dirtyProgress = dirtySettings = true;
   flush();
   return { ok: true, cards: Object.keys(progress.cards).length };
 }
@@ -318,6 +323,6 @@ export function importBackup(text: string): { ok: true; cards: number } | { ok: 
 export function resetProgress() {
   state = { ...state, progress: emptyProgress(state.progress.datasetId) };
   emit();
-  markDirty();
+  dirtyProgress = true;
   flush();
 }

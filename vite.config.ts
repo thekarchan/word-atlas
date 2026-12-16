@@ -1,4 +1,5 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+import { createHash } from "node:crypto";
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "node:path";
@@ -6,6 +7,58 @@ import { fileURLToPath } from "node:url";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
+
+/** Keep public catalog metadata in the shell and load list transcriptions on demand. */
+function atlasStartup(): Plugin {
+  const sourcePath = path.join(ROOT, "web/public/atlas/index.json");
+  const key = "\0virtual:atlas-startup";
+  const parse = () => {
+    const { id, count, cefr, ...details } = JSON.parse(fs.readFileSync(sourcePath, "utf8"));
+    const ipa: string[] = details.words.map((row: unknown[]) => row[3]);
+    const words = details.words.map(([wordId, word, zh, , level, topic, media]: unknown[]) => [
+      wordId, word, zh, "", level, topic, media,
+    ]);
+    return { meta: { id, count, cefr }, index: JSON.stringify({ id, count, cefr, ...details, words }), ipa: JSON.stringify(ipa) };
+  };
+  let build = false;
+  let snapshot: ReturnType<typeof parse> | undefined;
+  const assetPath = (name: string, bytes: string) => {
+    const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 20);
+    return `assets/atlas-${name}-${hash}.json`;
+  };
+  return {
+    name: "atlas-startup",
+    configResolved(config) {
+      build = config.command === "build";
+    },
+    buildStart() {
+      if (build) snapshot = parse();
+    },
+    resolveId(id) {
+      return id === "virtual:atlas-startup" ? key : null;
+    },
+    load(id) {
+      if (id !== key) return null;
+      this.addWatchFile(sourcePath);
+      const data = snapshot ?? parse();
+      const indexPath = build ? assetPath("index", data.index) : "atlas/index.json";
+      const ipaPath = build ? assetPath("ipa", data.ipa) : null;
+      return `export const atlasMeta = ${JSON.stringify(data.meta)};
+export const atlasIndexPath = ${JSON.stringify(indexPath)};
+export const atlasIpaPath = ${JSON.stringify(ipaPath)};`;
+    },
+    transformIndexHtml(html) {
+      const indexPath = snapshot ? assetPath("index", snapshot.index) : "atlas/index.json";
+      return html.replace("__ATLAS_START_INDEX__", indexPath);
+    },
+    generateBundle() {
+      if (!snapshot) this.error("Missing the atlas build snapshot.");
+      // Keep the stable copy in public/atlas for the dictionary generator and older builds.
+      this.emitFile({ type: "asset", fileName: assetPath("index", snapshot.index), source: snapshot.index });
+      this.emitFile({ type: "asset", fileName: assetPath("ipa", snapshot.ipa), source: snapshot.ipa });
+    },
+  };
+}
 
 // Local-only content is never copied into dist or the public archive.
 function localMedia(req: IncomingMessage, res: ServerResponse, next: () => void) {
@@ -139,6 +192,7 @@ export default defineConfig({
   publicDir: path.join(ROOT, "web", "public"),
   plugins: [
     react(),
+    atlasStartup(),
     {
       name: "private-local-library",
       configureServer(server) {

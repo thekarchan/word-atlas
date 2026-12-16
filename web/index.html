@@ -31,22 +31,43 @@
     <!-- Illustrations and audio live on Cloudflare R2, a second origin: warm it up early. -->
     <link rel="preconnect" href="https://assets.hellokar.org" crossorigin />
     <link rel="dns-prefetch" href="https://assets.hellokar.org" />
-    <link rel="preload" href="%BASE_URL%atlas/index.json" as="fetch" crossorigin="anonymous" />
+    <style>
+      #root > .startup-intro { padding: clamp(24px, 7vw, 92px); font-family: system-ui, sans-serif; color: #182033; background: #f6f1e7; }
+      html[data-theme="dark"] #root > .startup-intro { color: #f3ecdf; background: #0d1120; }
+      #root > .startup-intro a { color: inherit; }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme]) #root > .startup-intro { color: #f3ecdf; background: #0d1120; }
+      }
+    </style>
     <script>
       // Apply the saved theme (dark by default) before first paint.
       (function () {
         var t = "dark";
+        var s = {};
         try {
-          var s = JSON.parse(localStorage.getItem("word-atlas:settings") || "{}");
+          s = JSON.parse(localStorage.getItem("word-atlas:settings") || "{}") || {};
           if (s.theme) t = s.theme;
         } catch (e) {}
         if (t !== "system") document.documentElement.setAttribute("data-theme", t);
+        var hash = location.hash.replace(/^#\/?/, "");
+        var page = hash.split(/[?\/]/)[0];
+        // Keep the full index off onboarding, My and About. Warm it at low priority
+        // when an existing learner or an explicit dictionary/study link will need it.
+        if ((!page && s.onboarded) || /^(atlas|learn|practice|w)$/.test(page) || /[?&]w=/.test(hash)) {
+          var link = document.createElement("link");
+          link.rel = "preload";
+          link.as = "fetch";
+          link.crossOrigin = "anonymous";
+          link.fetchPriority = "low";
+          link.href = "%BASE_URL%__ATLAS_START_INDEX__";
+          document.head.appendChild(link);
+        }
       })();
     </script>
   </head>
   <body>
     <div id="root">
-      <main class="page">
+      <main class="startup-intro">
         <h1 class="display">词光 Word Atlas · 雅思单词图鉴</h1>
         <p class="lede">用插画、双语例句和英美发音学习雅思词汇，再用间隔复习巩固记忆。免费使用，无需注册。</p>
         <p><a class="link" href="%BASE_URL%dictionary/">按字母浏览雅思词典</a></p>

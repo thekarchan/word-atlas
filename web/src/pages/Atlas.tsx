@@ -2,6 +2,7 @@ import { Grid3x3, List, Search, Sparkles, X } from "lucide-react";
 import { Galaxy } from "../galaxy/Galaxy";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAtlas } from "../atlas/context";
+import { loadOpenIpa } from "../atlas/data";
 import type { WordRef } from "../atlas/types";
 import { asset } from "../lib/assets";
 import { morphFrom } from "../lib/motion";
@@ -368,6 +369,13 @@ function VirtualList({
 }) {
   const atlas = useAtlas();
   const accent = useStore((s) => s.settings.accent);
+  const [ipa, setIpa] = useState<string[]>([]);
+  useEffect(() => {
+    if (atlas.kind !== "open") return;
+    let live = true;
+    void loadOpenIpa().then((rows) => { if (live) setIpa(rows); }, () => null);
+    return () => { live = false; };
+  }, [atlas.kind]);
   const box = useRef<HTMLDivElement>(null);
   const rowH = 68;
   const [a, b] = useWindowRange(box, rowH, items.length, 8);
@@ -394,7 +402,7 @@ function VirtualList({
             <span className="row-word" lang="en">
               {w.word}
             </span>
-            <span className="row-ipa ipa">{w.ipa}</span>
+            <span className="row-ipa ipa">{atlas.kind === "open" ? w.ipa || ipa[w.order] : w.ipa}</span>
             <span className="row-zh">{w.zh}</span>
             <span
               className={`row-dot ${card ? (card.st === 2 && card.s >= 21 ? "is-mastered" : "is-learning") : ""}`}
