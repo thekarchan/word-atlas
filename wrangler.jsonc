@@ -5,5 +5,12 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "word-atlas",
   "compatibility_date": "2026-10-01",
-  "pages_build_output_dir": "./dist"
+  "pages_build_output_dir": "./dist",
+  "env": {
+    "production": {
+      "d1_databases": [
+        { "binding": "WORD_ATLAS_SYNC", "database_name": "word-atlas-progress-production", "database_id": "02dcfefd-c8b0-4db6-802a-7e5cecedf0f3" }
+      ]
+    }
+  }
 }
