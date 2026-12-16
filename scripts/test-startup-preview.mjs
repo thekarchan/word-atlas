@@ -9,6 +9,32 @@ const browser = await chromium.launch({
 });
 const indexPath = /\/assets\/atlas-index-[a-f0-9]{20}\.json$/;
 try {
+  const bootstrap = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+  await bootstrap.addInitScript(() => localStorage.setItem("word-atlas:settings", JSON.stringify({
+    onboarded: true, startupMotion: false, sfx: false, ambience: "off", autoplay: false,
+  })));
+  let releaseApp;
+  const appGate = new Promise((resolve) => { releaseApp = resolve; });
+  await bootstrap.route(/\/assets\/index-[^\/]+\.(js|css)$/, async (route) => {
+    await appGate;
+    await route.continue();
+  });
+  await bootstrap.route("https://assets.hellokar.org/**", (route) => route.abort());
+  const boot = await bootstrap.newPage();
+  await boot.goto(origin, { waitUntil: "commit" });
+  await boot.getByRole("link", { name: "打开词典" }).waitFor();
+  await boot.getByRole("button", { name: "开始学习", exact: true }).click();
+  assert.equal(await boot.locator("#quick-start-status").innerText(), "正在准备学习…");
+  assert.equal(await boot.locator(".topbar").count(), 0, "the action is available before the app");
+  assert.equal(await boot.locator("#root").getAttribute("data-launch-requested"), "true");
+  await boot.waitForFunction(() => document.querySelector("link[data-shell-style]")?.getAttribute("media") === "print");
+  releaseApp();
+  await boot.waitForURL("**/#/learn");
+  await boot.getByRole("button", { name: "认识了" }).waitFor();
+  assert.equal(await boot.locator("link[data-shell-style]").getAttribute("media"), "all");
+  await bootstrap.close();
+  console.log("PASS: first HTML responds before app JS/CSS, and the early click opens a real first card after loading");
+
   const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
   let release;
   const gate = new Promise((resolve) => { release = resolve; });

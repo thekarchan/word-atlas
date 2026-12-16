@@ -60,6 +60,22 @@ export const atlasIpaPath = ${JSON.stringify(ipaPath)};`;
   };
 }
 
+/** Paint the HTML launcher without waiting for the full app stylesheet. */
+function fastShellStyles(): Plugin {
+  return {
+    name: "fast-shell-styles",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(html) {
+        return html.replace(/<link rel="stylesheet"([^>]*?)>/g, (link, attrs) =>
+          `<link rel="stylesheet" media="print" data-shell-style onload="this.media='all'" onerror="this.dataset.failed='true'"${attrs}><noscript>${link}</noscript>`,
+        );
+      },
+    },
+  };
+}
+
 // Local-only content is never copied into dist or the public archive.
 function localMedia(req: IncomingMessage, res: ServerResponse, next: () => void) {
   const route = (req.url || "").split("?")[0];
@@ -193,6 +209,7 @@ export default defineConfig({
   plugins: [
     react(),
     atlasStartup(),
+    fastShellStyles(),
     {
       name: "private-local-library",
       configureServer(server) {

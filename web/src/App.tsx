@@ -1,5 +1,5 @@
 import { BookOpen, Compass, Github, Keyboard, Moon, Search, Sun, User } from "lucide-react";
-import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { AtlasContext } from "./atlas/context";
 import { loadOpenAtlas, loadPrivateAtlas } from "./atlas/data";
 import type { Atlas } from "./atlas/types";
@@ -152,13 +152,21 @@ function Shell({ atlas, error, privateAvailable, palette, setPalette }: {
     void routeLoaders.learn().catch(() => null);
   }} />;
 
+  useLayoutEffect(() => {
+    const root = document.getElementById("root");
+    if (root?.dataset.launchRequested === "true") {
+      delete root.dataset.launchRequested;
+      if (route.page === "today" && !word) setLaunch(true);
+    }
+  }, [route.page, word]);
+
   useEffect(() => {
     if (route.page !== "today") {
       setLaunch(false);
       setLaunchError(null);
       return;
     }
-    if (!launch || !atlas) return;
+    if (!launch || !atlas || showOnboarding) return;
     let cancelled = false;
     void import("./store/startJourney").then(({ startJourney }) => {
       if (cancelled) return;
@@ -170,7 +178,7 @@ function Shell({ atlas, error, privateAvailable, palette, setPalette }: {
       setLaunch(false);
     });
     return () => { cancelled = true; };
-  }, [launch, atlas, route.page]);
+  }, [launch, atlas, route.page, showOnboarding]);
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
