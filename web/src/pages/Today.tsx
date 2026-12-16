@@ -17,7 +17,7 @@ import { Ring } from "../ui/Ring";
 // An uncached preview may fail offline; keep the Today page and study controls usable.
 const Galaxy = lazy(() => import("../galaxy/Galaxy")
   .then((m) => ({ default: m.Galaxy }))
-  .catch(() => ({ default: () => null })));
+  .catch(() => ({ default: () => <></> })));
 const BRAND = asset("brand");
 
 function greeting(h: number) {
