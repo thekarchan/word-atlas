@@ -76,7 +76,7 @@ function Runner({ session }: { session: ActiveSession }) {
         </span>
         <AmbiencePicker />
       </header>
-      <main className="learn-stage" key={`${session.id}-${session.index}`}>
+      <main className={`learn-stage${step.kind === "spell" ? " learn-stage-spell" : ""}`} key={`${session.id}-${session.index}`}>
         {step.kind === "intro" ? <Intro step={step} /> : <Quiz step={step as Step & { kind: QuizKind }} session={session} />}
       </main>
     </div>
@@ -143,7 +143,7 @@ function Quiz({ step, session }: { step: Step & { kind: QuizKind }; session: Act
       if (pending) return;
       const ms = elapsed() * 1000;
       if (correct) {
-        const el = document.querySelector<HTMLElement>(step.kind === "spell" ? ".slots" : `[data-option="${value}"]`);
+        const el = document.querySelector<HTMLElement>(step.kind === "spell" ? ".spell-input" : `[data-option="${value}"]`);
         const r = el?.getBoundingClientRect();
         if (r) burst(r.left + r.width / 2, r.top + r.height / 2);
       }
@@ -220,7 +220,7 @@ function Quiz({ step, session }: { step: Step & { kind: QuizKind }; session: Act
             </button>
           </div>
         )}
-        {step.kind === "spell" && <SpellPrompt entry={entry} refw={ref} hints={hints} />}
+        {step.kind === "spell" && <SpellPrompt entry={entry} refw={ref} />}
       </section>
 
       {step.kind === "spell" ? (
@@ -250,11 +250,10 @@ function Quiz({ step, session }: { step: Step & { kind: QuizKind }; session: Act
   );
 }
 
-function SpellPrompt({ entry, refw, hints }: { entry: Entry; refw: WordRef; hints: number }) {
+function SpellPrompt({ entry, refw }: { entry: Entry; refw: WordRef }) {
   const atlas = useAtlas();
   const accent = useStore((s) => s.settings.accent);
   const sentence = entry.ex[0] ? gap(entry.ex[0].en, entry.w) : null;
-  void hints;
   return (
     <div className="prompt-spell">
       <Illustration src={atlas.img(entry)} word={entry.w} topic={refw.topic} eager className="spell-art" />
@@ -276,58 +275,96 @@ function SpellPrompt({ entry, refw, hints }: { entry: Entry; refw: WordRef; hint
 }
 
 function SpellInput({ entry, pending, hints, onHint, onSubmit }: { entry: Entry; pending?: { correct: boolean; value: string }; hints: number; onHint: () => void; onSubmit: (v: string) => void }) {
-  const [value, setValue] = useState("");
+  const [canSubmit, setCanSubmit] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const composing = useRef(false);
   const target = entry.w;
-  const prefix = target.slice(0, hints);
+
   useEffect(() => {
-    if (hints && !normalize(value).startsWith(normalize(prefix))) setValue(prefix);
-    input.current?.focus();
-  }, [hints]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = pending ? pending.value : value;
+    // Touch devices let the learner choose when to bring up the keyboard.
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      input.current?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  function applyHint() {
+    const field = input.current;
+    if (!field) return;
+    const prefix = target.slice(0, hints + 1);
+    if (!normalize(field.value).startsWith(normalize(prefix))) {
+      field.value = prefix;
+      field.setSelectionRange(prefix.length, prefix.length);
+    }
+    setCanSubmit(!!field.value.trim());
+    onHint();
+    // This is a deliberate edit action, not a focus effect after each render.
+    if (document.activeElement !== field) field.focus({ preventScroll: true });
+  }
+
+  if (pending) {
+    return (
+      <div className="spell">
+        <div className="slots" aria-hidden="true">
+          {Array.from(target).map((ch, i) => {
+            const typed = pending.value[i];
+            const ok = typed?.toLowerCase() === ch.toLowerCase();
+            return (
+              <span key={i} className={`slot ${ch === " " ? "slot-space" : ""} ${ok ? "is-ok" : "is-bad"}`}>
+                {ch}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <form
       className="spell"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!pending && value.trim()) onSubmit(value);
+        const field = input.current;
+        if (!field || composing.current || !field.value.trim()) return;
+        const answer = field.value;
+        field.blur();
+        onSubmit(answer);
       }}
     >
-      <div className="slots" aria-hidden="true" onClick={() => input.current?.focus()}>
-        {Array.from(target).map((ch, i) => {
-          const typed = shown[i];
-          const ok = typed !== undefined && typed.toLowerCase() === ch.toLowerCase();
-          return (
-            <span key={i} className={`slot ${ch === " " ? "slot-space" : ""} ${typed !== undefined ? (pending ? (ok ? "is-ok" : "is-bad") : "is-filled") : ""} ${!pending && i === shown.length ? "is-caret" : ""}`}>
-              {pending && !pending.correct ? ch : typed ?? ""}
-            </span>
-          );
-        })}
+      <div className="spell-field">
+        <label htmlFor="spell-answer">
+          你的拼写 <span>{target.length} 个字符</span>
+        </label>
+        <input
+          ref={input}
+          id="spell-answer"
+          className="spell-input"
+          name="spelling"
+          type="text"
+          lang="en"
+          placeholder="输入英文答案"
+          maxLength={target.length + 6}
+          onInput={(e) => setCanSubmit(!!e.currentTarget.value.trim())}
+          onCompositionStart={() => { composing.current = true; }}
+          onCompositionEnd={(e) => {
+            composing.current = false;
+            setCanSubmit(!!e.currentTarget.value.trim());
+          }}
+          autoCapitalize="off"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="done"
+        />
       </div>
-      <input
-        ref={input}
-        className="spell-input"
-        value={shown}
-        onChange={(e) => !pending && setValue(e.target.value.slice(0, target.length + 6))}
-        autoFocus
-        autoCapitalize="off"
-        autoCorrect="off"
-        autoComplete="off"
-        spellCheck={false}
-        enterKeyHint="done"
-        aria-label={`拼写，${target.length} 个字符`}
-        readOnly={!!pending}
-      />
-      {!pending && (
-        <div className="spell-actions">
-          <button type="button" className="btn btn-ghost" onClick={onHint} disabled={hints >= target.length - 1}>
-            <Lightbulb size={17} /> 提示字母
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={!value.trim()}>
-            确认 <kbd>Enter</kbd>
-          </button>
-        </div>
-      )}
+      <div className="spell-actions">
+        <button type="button" className="btn btn-ghost" onClick={applyHint} disabled={hints >= target.length - 1}>
+          <Lightbulb size={17} /> 提示字母
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={!canSubmit}>
+          确认 <kbd>Enter</kbd>
+        </button>
+      </div>
     </form>
   );
 }

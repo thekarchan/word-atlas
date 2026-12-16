@@ -2573,7 +2573,6 @@ code {
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
-  cursor: text;
 }
 .slot {
   width: clamp(28px, 7vw, 42px);
@@ -2593,14 +2592,6 @@ code {
   border-color: transparent;
   background: none;
 }
-.slot.is-filled {
-  border-color: var(--ink-3);
-  transform: translateY(-2px);
-}
-.slot.is-caret {
-  border-color: var(--terra);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--terra) 16%, transparent);
-}
 .slot.is-ok {
   border-color: var(--sage);
   background: var(--sage-soft);
@@ -2610,19 +2601,102 @@ code {
   background: var(--terra-soft);
   color: var(--terra-ink);
 }
+.spell-field {
+  display: grid;
+  gap: 6px;
+}
+.spell-field label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.spell-field label span {
+  color: var(--ink-3);
+  font-weight: 400;
+}
 .spell-input {
-  position: absolute;
-  top: 0;
-  left: 0;
   width: 100%;
-  height: 56px;
-  opacity: 0;
-  font-size: 16px;
+  min-width: 0;
+  height: 52px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  caret-color: var(--terra);
+  font: 500 18px/1.4 var(--sans);
+  scroll-margin-block: 76px 60px;
+}
+.spell-input::placeholder {
+  color: var(--ink-3);
+}
+.spell-input:focus {
+  border-color: var(--terra);
+  outline: 2px solid color-mix(in oklab, var(--terra) 35%, transparent);
+  outline-offset: 2px;
 }
 .spell-actions {
   display: flex;
   justify-content: center;
   gap: 10px;
+}
+@media (min-width: 640px) and (pointer: fine) {
+  .spell-field {
+    width: min(100%, 440px);
+    justify-self: center;
+  }
+}
+@media (max-width: 639px), (pointer: coarse) {
+  .learn-stage-spell {
+    flex: 0 1 auto;
+    animation: none;
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  .learn-stage-spell .stage-label {
+    margin: 2px 0 8px;
+  }
+  .quiz-spell .prompt {
+    flex: none;
+    justify-items: start;
+    min-height: 0;
+    padding: 0 0 12px;
+  }
+  .prompt-spell {
+    grid-template-columns: minmax(0, 76px) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .spell-art {
+    border-radius: 12px;
+  }
+  .spell-zh {
+    font-size: 16px;
+  }
+  .prompt-spell .cloze-sm {
+    margin-block: 3px 0;
+    font-size: 17px;
+    line-height: 1.25;
+    text-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+  .prompt-spell .speak {
+    margin-top: 5px;
+    min-height: 36px;
+  }
+  .quiz-spell .spell {
+    gap: 10px;
+    margin-bottom: 0;
+  }
+  .spell-actions .btn {
+    flex: 1;
+    min-height: 44px;
+  }
+  .spell-actions kbd {
+    display: none;
+  }
 }
 
 .feedback {
