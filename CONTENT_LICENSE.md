@@ -14,7 +14,7 @@ Source code and UI design are under the [MIT License](LICENSE). Dependencies kee
 - `assets/illustrations/img/`、`assets/illustrations/thumb/`、`assets/brand/` 中的插画（公开发布于 `assets.hellokar.org`）；
 - `assets/audio/` 中的发音与例句录音。
 
-The material above is offered under CC BY 4.0, to the extent of the rights the maintainers can grant.
+The material above is offered under CC BY 4.0, to the extent of the rights the maintainers can grant. The two `web/src/assets/journey-*.webp` illustrations are resized and recompressed versions of the [original hero illustration](https://assets.hellokar.org/brand/hero.webp), with the same attribution and license.
 
 **署名 / Attribution:** `Word Atlas contributors — CC BY 4.0`，并附授权链接，说明是否做过修改。
 

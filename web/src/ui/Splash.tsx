@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { duck, playFile, preloadFiles } from "../lib/sound";
+import { duck, playFile } from "../lib/sound";
 import { dayKey, store } from "../store/store";
+import { SEEN_KEY } from "../lib/splash";
 
-const SEEN_KEY = "word-atlas:splash";
 const PALETTE: [string, number][] = [
   ["243,236,223", 0.58],
   ["230,180,87", 0.16],
@@ -10,17 +10,6 @@ const PALETTE: [string, number][] = [
   ["151,184,142", 0.08],
   ["143,178,204", 0.06],
 ];
-
-export function shouldShowSplash() {
-  if (!store.get().settings.splash) return false;
-  const h = location.hash.replace(/^#\/?/, "");
-  if (h && !h.startsWith("?")) return false; // deep links go straight to content
-  try {
-    return localStorage.getItem(SEEN_KEY) !== dayKey();
-  } catch {
-    return true;
-  }
-}
 
 interface P {
   x: number;
@@ -98,7 +87,6 @@ export function Splash({ onDone }: { onDone: () => void }) {
   const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   useEffect(() => {
-    preloadFiles(["splash-voice.mp3", "splash-door.mp3", "splash-burst.mp3"]);
     const t = window.setTimeout(() => setPhase((p) => (p === "gather" ? "ready" : p)), reduce ? 300 : 2100);
     return () => window.clearTimeout(t);
   }, [reduce]);
@@ -205,7 +193,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
     return () => cancelAnimationFrame(raf);
   }, [reduce]);
 
-  const open = (sound = true) => {
+  const open = (sound = true, skip = false) => {
     if (opening.current) return;
     opening.current = true;
     try {
@@ -213,6 +201,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
     } catch {
       /* optional */
     }
+    if (skip) return onDone();
     if (sound && store.get().settings.sfx) {
       void playFile("splash-burst.mp3", 0.55);
       void playFile("splash-door.mp3", 0.6, 0.12);
@@ -229,7 +218,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.key === "Tab") return;
       e.preventDefault();
-      if (e.key === "Escape") open(false);
+      if (e.key === "Escape") open(false, true);
       else open();
     };
     window.addEventListener("keydown", key);
@@ -259,7 +248,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
         className="splash-skip"
         onClick={(e) => {
           e.stopPropagation();
-          open(false);
+          open(false, true);
         }}
       >
         跳过

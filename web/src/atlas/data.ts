@@ -14,7 +14,15 @@ interface IndexFile {
   words: IndexRow[];
 }
 
-export async function loadOpenAtlas(): Promise<Atlas> {
+let openAtlas: Promise<Atlas> | undefined;
+export function loadOpenAtlas(): Promise<Atlas> {
+  return (openAtlas ??= fetchOpenAtlas().catch((error) => {
+    openAtlas = undefined;
+    throw error;
+  }));
+}
+
+async function fetchOpenAtlas(): Promise<Atlas> {
   const res = await fetch(dataUrl("index.json"));
   if (!res.ok) throw new Error(`词库索引加载失败（${res.status}）`);
   const idx = (await res.json()) as IndexFile;

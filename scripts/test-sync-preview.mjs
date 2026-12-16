@@ -53,7 +53,7 @@ async function prepare(name, key, viewport) {
             "word-atlas:settings",
             JSON.stringify({
               onboarded: true,
-              splash: false,
+              startupMotion: false,
               autoplay: false,
               sfx: false,
               ambience: "off",
@@ -99,12 +99,15 @@ try {
   await mac.page.getByRole("button", { name: "开启同步", exact: true }).click();
   await mac.page.getByText("请保存恢复码。", { exact: false }).waitFor();
   await mac.page.getByRole("button", { name: "配对另一台设备" }).click();
-  await mac.page.getByRole("img", { name: "一次性配对二维码" }).waitFor();
-  const pair = await mac.page
-    .locator(".sync-secret")
-    .filter({ has: mac.page.getByRole("img", { name: "一次性配对二维码" }) })
-    .locator("code")
-    .innerText();
+  const copy = mac.page.getByRole("button", { name: "复制配对码" });
+  await copy.waitFor();
+  const card = mac.page.locator(".sync-secret").filter({ has: copy });
+  const pair = await card.locator("code").innerText();
+  assert.equal(await card.locator("img").count(), 0);
+  await mac.ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+  await copy.click();
+  await card.getByText("已复制").waitFor();
+  assert.equal(await mac.page.evaluate(() => navigator.clipboard.readText()), pair);
   await phone.page.getByRole("button", { name: "连接已有进度" }).click();
   await phone.page.getByLabel("配对码或恢复码").fill(pair);
   await phone.page.getByRole("button", { name: "连接", exact: true }).click();
@@ -121,7 +124,7 @@ try {
     404,
   );
   console.log(
-    "PASS: two legacy browsers merge; QR generated; one-use code rejected after redemption",
+    "PASS: two legacy browsers merge; copied pairing code; one-use code rejected after redemption",
   );
   await mac.page.getByRole("button", { name: "配对另一台设备" }).click();
   const latest = await api(mac.ctx, "pair");

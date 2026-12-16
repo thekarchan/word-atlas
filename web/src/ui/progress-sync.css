@@ -34,12 +34,6 @@
   border: 1px solid currentColor;
   border-radius: 0.5rem;
 }
-.progress-sync .sync-secret img {
-  display: block;
-  max-width: 100%;
-  width: 12rem;
-  height: auto;
-}
 .progress-sync .sync-secret code {
   display: block;
   user-select: all;

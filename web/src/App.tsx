@@ -1,16 +1,11 @@
 import { BookOpen, ChevronLeft, ChevronRight, Compass, Github, Keyboard, Moon, Search, Sun, User } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { AtlasContext, useAtlas, useEntry } from "./atlas/context";
 import { loadOpenAtlas, loadPrivateAtlas } from "./atlas/data";
 import type { Atlas } from "./atlas/types";
 import { REPO_URL } from "./config";
 import { closeWord, currentLocation, go, openWord, useLocation, type Route } from "./lib/router";
-import { AtlasPage } from "./pages/Atlas";
-import { About } from "./pages/About";
-import { Learn } from "./pages/Learn";
-import { Me } from "./pages/Me";
 import { Onboarding } from "./pages/Onboarding";
-import { Practice } from "./pages/Practice";
 import { Today } from "./pages/Today";
 import { cue } from "./lib/sound";
 import { watchSync } from "./store/syncClient";
@@ -18,10 +13,49 @@ import { store, useStore } from "./store/store";
 import { EntryView } from "./ui/EntryView";
 import { AmbienceController, AmbiencePicker } from "./ui/Ambience";
 import { Logo } from "./ui/Logo";
-import { Palette } from "./ui/Palette";
 import { Sheet } from "./ui/Sheet";
-import { shouldShowSplash, Splash } from "./ui/Splash";
+import { shouldShowSplash } from "./lib/splash";
 import { Toasts } from "./ui/Toast";
+
+const routeLoaders = {
+  atlas: () => import("./pages/Atlas").then((m) => ({ default: m.AtlasPage })),
+  about: () => import("./pages/About").then((m) => ({ default: m.About })),
+  learn: () => import("./pages/Learn").then((m) => ({ default: m.Learn })),
+  me: () => import("./pages/Me").then((m) => ({ default: m.Me })),
+  practice: () => import("./pages/Practice").then((m) => ({ default: m.Practice })),
+};
+const AtlasPage = lazy(routeLoaders.atlas);
+const About = lazy(routeLoaders.about);
+const Learn = lazy(routeLoaders.learn);
+const Me = lazy(routeLoaders.me);
+const Practice = lazy(routeLoaders.practice);
+const Palette = lazy(() => import("./ui/Palette").then((m) => ({ default: m.Palette })));
+const Splash = lazy(() => import("./ui/Splash").then((m) => ({ default: m.Splash })));
+
+function PageLoading({ error }: { error?: string | null }) {
+  return (
+    <div className="boot" aria-busy={!error}>
+      {error ? (
+        <>
+          <p role="alert">{error}</p>
+          <button className="btn btn-primary" onClick={() => location.reload()}>重新加载</button>
+        </>
+      ) : (
+        <><span className="spinner" aria-hidden="true" /><span role="status">正在加载…</span></>
+      )}
+    </div>
+  );
+}
+
+class LoadBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    return this.state.failed
+      ? <PageLoading error="暂时无法打开此页面，请重新加载后再试。" />
+      : this.props.children;
+  }
+}
 
 const NAV: { page: Route["page"]; label: string; icon: typeof Compass }[] = [
   { page: "today", label: "今日", icon: Compass },
@@ -50,6 +84,11 @@ export default function App() {
   const dataset = useStore((s) => s.settings.dataset);
   useTheme();
   useEffect(() => watchSync(), []);
+  useEffect(() => {
+    // Start a directly linked tab in parallel with the necessary index download.
+    const { page } = currentLocation().route;
+    if (page !== "today") void routeLoaders[page]().catch(() => null);
+  }, []);
 
   useEffect(() => {
     loadOpenAtlas().then(
@@ -69,37 +108,21 @@ export default function App() {
     }
   }, [dataset, open, priv, atlas]);
 
-  if (error)
-    return (
-      <div className="boot">
-        <Logo />
-        <p>{error}</p>
-        <button className="btn btn-primary" onClick={() => location.reload()}>
-          重新加载
-        </button>
-      </div>
-    );
-  if (!atlas)
-    return (
-      <div className="boot" aria-busy="true">
-        <Logo />
-        <span className="spinner" />
-      </div>
-    );
   return (
     <AtlasContext.Provider value={atlas}>
-      <Shell privateAvailable={!!priv} />
+      <Shell ready={!!atlas} error={error} privateAvailable={!!priv} />
     </AtlasContext.Provider>
   );
 }
 
-function Shell({ privateAvailable }: { privateAvailable: boolean }) {
+function Shell({ ready, error, privateAvailable }: { ready: boolean; error: string | null; privateAvailable: boolean }) {
   const { route, word } = useLocation();
   const onboarded = useStore((s) => s.settings.onboarded);
   const theme = useStore((s) => s.settings.theme);
   const [palette, setPalette] = useState(false);
   const [splash, setSplash] = useState(shouldShowSplash);
-  const focus = route.page === "learn";
+  const focus = ready && route.page === "learn";
+  const showOnboarding = ready && !onboarded && route.page === "today" && !word;
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -155,12 +178,18 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
       )}
 
       <main className="main" id="main">
-        {route.page === "today" && <Today />}
-        {route.page === "atlas" && <AtlasPage route={route} />}
-        {route.page === "learn" && <Learn />}
-        {route.page === "practice" && <Practice />}
-        {route.page === "me" && <Me privateAvailable={privateAvailable} />}
-        {route.page === "about" && <About />}
+        {ready ? (
+          <LoadBoundary key={route.page}>
+            <Suspense fallback={<PageLoading />}>
+              {route.page === "today" && !showOnboarding && <Today />}
+              {route.page === "atlas" && <AtlasPage route={route} />}
+              {route.page === "learn" && <Learn />}
+              {route.page === "practice" && <Practice />}
+              {route.page === "me" && <Me privateAvailable={privateAvailable} />}
+              {route.page === "about" && <About />}
+            </Suspense>
+          </LoadBoundary>
+        ) : <PageLoading error={error} />}
       </main>
 
       {!focus && (
@@ -189,10 +218,20 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
         </nav>
       )}
 
-      <WordSheet id={word} />
-      <Palette open={palette} onClose={() => setPalette(false)} />
-      {!onboarded && route.page !== "about" && !splash && <Onboarding />}
-      {splash && <Splash onDone={() => setSplash(false)} />}
+      {ready && word && <WordSheet id={word} />}
+      {ready && palette && (
+        <LoadBoundary>
+          <Suspense fallback={null}>
+            <Palette open onClose={() => setPalette(false)} />
+          </Suspense>
+        </LoadBoundary>
+      )}
+      {showOnboarding && <Onboarding />}
+      {ready && splash && (
+        <LoadBoundary>
+          <Suspense fallback={null}><Splash onDone={() => setSplash(false)} /></Suspense>
+        </LoadBoundary>
+      )}
       <Toasts />
       <AmbienceController />
     </div>

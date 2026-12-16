@@ -59,7 +59,7 @@ export interface Settings {
   dataset: "open" | "private";
   ambience: "off" | "stars" | "rain" | "sea" | "forest" | "fire" | "voyage" | "cafe";
   ambienceVolume: number;
-  splash: boolean;
+  startupMotion: boolean;
 }
 
 export const defaultSettings: Settings = {
@@ -75,7 +75,7 @@ export const defaultSettings: Settings = {
   dataset: "open",
   ambience: "stars",
   ambienceVolume: 0.45,
-  splash: true,
+  startupMotion: false,
 };
 
 export const emptyProgress = (datasetId: string): Progress => ({
@@ -172,7 +172,8 @@ export function sanitizeSettings(v: unknown): Settings {
   if (v.dataset === "open" || v.dataset === "private") s.dataset = v.dataset;
   if (["off", "stars", "rain", "sea", "forest", "fire", "voyage", "cafe"].includes(v.ambience as string)) s.ambience = v.ambience as Settings["ambience"];
   if (num(v.ambienceVolume, 0, 1)) s.ambienceVolume = v.ambienceVolume as number;
-  if (typeof v.splash === "boolean") s.splash = v.splash;
+  // The old splash value defaulted to true, so it was not an explicit opt-in.
+  if (typeof v.startupMotion === "boolean") s.startupMotion = v.startupMotion;
   return s;
 }
 

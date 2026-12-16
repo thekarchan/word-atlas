@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
 import {
   enroll,
   getDevices,
@@ -34,7 +33,7 @@ export function ProgressSync() {
   const [showJoin, setShowJoin] = useState(() => !!fromHash());
   const [label, setLabel] = useState(labelDefault);
   const [pair, setPair] = useState("");
-  const [qr, setQR] = useState("");
+  const [copied, setCopied] = useState(false);
   const [recovery, setRecovery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -87,17 +86,8 @@ export function ProgressSync() {
     });
   const pairDevice = () =>
     run(async () => {
-      const c = await getPairCode();
-      setPair(c);
-      const hashUrl = new URL(location.pathname, location.origin);
-      hashUrl.hash = `/me?pair=${c}`;
-      setQR(
-        await QRCode.toDataURL(hashUrl.toString(), {
-          width: 228,
-          margin: 2,
-          errorCorrectionLevel: "M",
-        }),
-      );
+      setPair(await getPairCode());
+      setCopied(false);
     });
   const disconnect = (all: boolean) =>
     run(async () => {
@@ -111,7 +101,7 @@ export function ProgressSync() {
         return;
       await leave(all);
       setPair("");
-      setQR("");
+      setCopied(false);
       setRecovery("");
       setShowManage(false);
       setDevices([]);
@@ -239,9 +229,25 @@ export function ProgressSync() {
           </div>
           {pair && (
             <div className="sync-secret">
-              {qr && <img src={qr} alt="一次性配对二维码" loading="lazy" />}
-              <p>用另一台设备扫码，或输入一次性配对码。5 分钟内有效。</p>
+              <p>在另一台设备的「我的 → 进度同步 → 连接已有进度」粘贴配对码。5 分钟内有效，只能使用一次。</p>
               <code>{formatCode(pair)}</code>
+              {typeof navigator.clipboard?.writeText === "function" && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => void run(async () => {
+                    try {
+                      await navigator.clipboard.writeText(formatCode(pair));
+                      setCopied(true);
+                    } catch {
+                      throw new Error("无法访问剪贴板，请选中上方的配对码手动复制。");
+                    }
+                  })}
+                >
+                  复制配对码
+                </button>
+              )}
+              {copied && <span className="muted" role="status"> 已复制</span>}
             </div>
           )}
           {showManage && (

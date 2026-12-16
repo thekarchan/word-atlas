@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { useAtlas } from "../atlas/context";
-import { asset } from "../lib/assets";
+import { JourneyArt } from "../ui/JourneyArt";
 import { store } from "../store/store";
 
 const LEVELS = [
@@ -19,7 +19,7 @@ export function Onboarding() {
   return (
     <div className="onboard" role="dialog" aria-modal="true" aria-label="欢迎">
       <div className="onboard-card">
-        <img className="onboard-art" src={asset("brand/hero.webp")} alt="" />
+        <JourneyArt className="onboard-art" />
         <div className="onboard-body">
           <p className="eyebrow">欢迎来到词光</p>
           <h1 className="display">
