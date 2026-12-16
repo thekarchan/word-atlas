@@ -34,6 +34,18 @@ async function trim(name, max) {
 /** A response we are allowed and able to store. Opaque (no-CORS) ones have status 0. */
 const storable = (res) => res.ok || res.type === "opaque";
 
+function remember(event, name, req, response, limit) {
+  // Clone before returning the response; the page may start consuming it immediately.
+  if (!storable(response)) return;
+  const copy = response.clone();
+  event.waitUntil(
+    caches.open(name)
+      .then((cache) => cache.put(req, copy))
+      .then(() => limit ? trim(name, limit) : null)
+      .catch(() => null),
+  );
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || req.headers.has("range")) return;
@@ -50,14 +62,7 @@ self.addEventListener("fetch", (event) => {
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            if (storable(res)) {
-              const copy = res.clone();
-              caches
-                .open(MEDIA)
-                .then((c) => c.put(req, copy))
-                .then(() => trim(MEDIA, MEDIA_LIMIT))
-                .catch(() => null);
-            }
+            remember(event, MEDIA, req, res, MEDIA_LIMIT);
             return res;
           }),
       ),
@@ -71,13 +76,15 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (storable(res)) caches.open(SHELL).then((c) => c.put(req, res.clone())).catch(() => null);
+          remember(event, SHELL, req, res);
           return res;
         })
         .catch(() =>
           caches
             .match(req)
-            .then((hit) => hit || caches.match(new URL("./", self.registration.scope).href)),
+            .then((hit) => hit || (req.mode === "navigate"
+              ? caches.match(new URL("./", self.registration.scope).href)
+              : Response.error())),
         ),
     );
     return;
@@ -88,12 +95,7 @@ self.addEventListener("fetch", (event) => {
       (hit) =>
         hit ||
         fetch(req).then((res) => {
-          if (storable(res)) {
-            caches
-              .open(SHELL)
-              .then((c) => c.put(req, res.clone()))
-              .catch(() => null);
-          }
+          remember(event, SHELL, req, res);
           return res;
         }),
     ),
