@@ -85,11 +85,35 @@ function pronunciation(id, accent, label, ipa, hasAudio) {
   return `<div><h3>${label} <span lang="en-fonipa">${escape(ipa)}</span></h3>${player}</div>`;
 }
 
+// Small Search Console pilot: prioritize queries already getting impressions.
+const snippetPilot = new Set(["alight", "amplify", "eradication", "paramount", "thrive"]);
+
+function wordSnippet(entry, summary) {
+  const { id, w, senses, col } = entry;
+  if (!snippetPilot.has(id)) {
+    return {
+      title: `${w} 的中文释义、发音和例句 · 词光雅思词典`,
+      description: `${w}：${summary}。查看中英释义、双语例句和常用搭配。`,
+    };
+  }
+  const glosses = [...new Set(senses.flatMap(({ zh }) =>
+    zh.split(/[；;]/).map((gloss) => gloss.trim()).filter(Boolean),
+  ))];
+  const meaning = glosses.slice(0, 5).join("、") || summary;
+  const [phrase, translation] = (col[0] || "").split("｜");
+  const usage = phrase
+    ? `常用搭配：${phrase}${translation ? `（${translation}）` : ""}。`
+    : "";
+  return {
+    title: `${w} 中文：${meaning}｜词光雅思词典`,
+    description: `${w} 的中文释义：${meaning}。${usage}查看发音与双语例句。`,
+  };
+}
+
 function publishWord(entry, summary, level, topic) {
   const { id, w, uk, us, senses, ex, col, tip, note, m } = entry;
   const route = wordPath(id);
-  const title = `${w} 的中文释义、发音和例句 · 词光雅思词典`;
-  const description = `${w}：${summary}。查看中英释义、双语例句和常用搭配。`;
+  const { title, description } = wordSnippet(entry, summary);
   const sounds =
     pronunciation(id, "uk", "英音", uk, m & 2) +
     pronunciation(id, "us", "美音", us, m & 4);
